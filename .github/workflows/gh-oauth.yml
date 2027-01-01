@@ -1,0 +1,47 @@
+name: gh-oauth
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: g1
+      mail_plan:
+        description: mail plan
+        required: false
+        default: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop'
+
+permissions:
+  contents: read
+
+jobs:
+  macos-gh-oauth:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          ls -d "/Applications/Google Chrome.app" 2>&1 || true
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          MAIL_PLAN: ${{ inputs.mail_plan }}
+        run: |
+          TRY_NAME="gh-${{ inputs.tag }}" node scripts/run_gh_oauth.js 2>&1 | tee run_gh_oauth.log || true
+          echo "---- tail ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_gh_oauth.log | tail -30 | cut -c1-500 || true
+      - name: artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ inputs.tag }}
+          path: result_*.json
+          if-no-files-found: ignore
