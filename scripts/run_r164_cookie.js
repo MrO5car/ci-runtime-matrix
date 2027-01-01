@@ -10,6 +10,7 @@ const MAX_TOTAL_MS=parseInt(process.env.MAX_TOTAL_MS||'840000',10);
 const GH_TOKEN=process.env.GITHUB_TOKEN||'';
 const GH_REPO=process.env.GITHUB_REPOSITORY||'MrO5car/ci-runtime-matrix';
 const PLAN=(process.env.MAIL_PLAN||'emailnator:dot').split(',').map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.indexOf(':'); return i>=0?{provider:s.slice(0,i),domain:s.slice(i+1)}:{provider:s};});
+const PRIORITY=(process.env.PRIORITY_ADDRS||'').split(',').map(s=>s.trim()).filter(Boolean).map(a=>({provider:'emailnator',address:a,fixed:true,domain:'dot'}));
 const T0=Date.now();
 function log(...a){ const s=a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '); console.log(`[${((Date.now()-T0)/1000).toFixed(1)}s] ${s}`); }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -19,6 +20,7 @@ function pickCode(plain){ return plain.match(/(?<![0-9A-Za-z])\d{6,8}(?![0-9A-Za
 const UA_CH='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 
 async function makeMailbox(cand){
+  if(cand.fixed) return {provider:'emailnator',address:cand.address,createdAt:Math.floor(Date.now()/1000),domain:'dot',fixed:true};
   const p=cand.provider;
   if(p==='emailnator'){
     const typeMap={plus:2,dot:3,googlemail:8,domain:1}; const ids=typeMap[cand.domain||'dot']||3;
@@ -155,12 +157,15 @@ async function attemptOnce(browser,ctxOpts,cand,idx){
   const args=['--no-sandbox','--disable-dev-shm-usage','--disable-blink-features=AutomationControlled','--window-size=1440,900','--host-resolver-rules=MAP brunhild.challenges.cloudflare.com 104.18.17.146'];
   const browser=await chromium.launch({channel:'chrome',headless:false,args});
   const ctxOpts={viewport:{width:1440,height:900},locale:'en-US',timezoneId:'America/Chicago',extraHTTPHeaders:{'Accept-Language':'en-US,en;q=0.9'}};
-  const RESULT={try:TRY,plan:PLAN,attempts:[],cookies:[]}; const blocked={}; const seenAddr=new Set();
-  for(let i=0;i<N_ATT;i++){
+  const RESULT={try:TRY,plan:PLAN,priority:PRIORITY.map(x=>x.address),attempts:[],cookies:[]}; const blocked={}; const seenAddr=new Set();
+  const NTOT=Math.max(N_ATT,PRIORITY.length);
+  for(let i=0;i<NTOT;i++){
     if(Date.now()-T0>MAX_TOTAL_MS){ log('MAX_TOTAL_MS'); break; }
     const pool=PLAN.filter(c=>!blocked[c.provider+':'+(c.domain||'')]);
-    if(!pool.length){ log('all providers blocked'); break; }
-    const cand=pool[i%pool.length];
+    let cand=null;
+    if(i<PRIORITY.length){ cand=PRIORITY[i]; }
+    else if(pool.length){ cand=pool[(i-PRIORITY.length)%pool.length]; }
+    else { log('all providers blocked'); break; }
     const r=await attemptOnce(browser,ctxOpts,cand,i+1);
     RESULT.attempts.push(r);
     if(r.reason&&r.reason.indexOf('domainblocked')>=0){ blocked[cand.provider+':'+(cand.domain||'')]=1; }

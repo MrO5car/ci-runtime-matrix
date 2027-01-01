@@ -6,6 +6,14 @@ on:
         description: run tag
         required: false
         default: c1
+      prio1:
+        description: priority addresses (job c1)
+        required: false
+        default: ''
+      prio2:
+        description: priority addresses (job c2)
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -34,6 +42,7 @@ jobs:
           WAIT_MAIL_MS: '70000'
           MAX_TOTAL_MS: '840000'
           MAIL_PLAN: 'emailnator:dot'
+          PRIORITY_ADDRS: ${{ inputs.prio1 }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/run_r164_cookie.js 2>&1 | tee run_c1.log || true
@@ -61,6 +70,7 @@ jobs:
           WAIT_MAIL_MS: '70000'
           MAX_TOTAL_MS: '840000'
           MAIL_PLAN: 'emailnator:dot'
+          PRIORITY_ADDRS: ${{ inputs.prio2 }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/run_r164_cookie.js 2>&1 | tee run_c2.log || true
