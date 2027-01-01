@@ -30,7 +30,7 @@ jobs:
           npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
       - name: run
         env:
-          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop,duckmail,guerrilla'
+          MAIL_PLAN: 'emailnator:plus,emailnator:dot,emailnator:googlemail,tempplus:mail.tempmail.plus,maildrop,duckmail,guerrilla'
         run: |
           TRY_NAME=macos-chrome-mail BROWSER_KIND=chrome WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail.log || true
           echo "---- last log ----"
@@ -55,11 +55,11 @@ jobs:
           npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
       - name: run
         run: |
-          TRY_NAME=macos-chrome-mail2 BROWSER_KIND=chrome MAIL_PLAN='tempplus:fexpost.com,tempplus:mail.tempmail.plus,mailnesia,maildrop,duckmail,guerrilla' WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail2.log || true
+          TRY_NAME=macos-chrome-mail2 BROWSER_KIND=chrome MAIL_PLAN='emailnator:plus,emailnator:googlemail,emailnator:dot,tempplus:fexpost.com,mailnesia,maildrop' WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail2.log || true
           echo "---- last log ----"
           grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-chrome-mail2.log | tail -25 || true
 
-  macos-webkit-mail:
+  macos-chrome-mail3:
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -75,14 +75,13 @@ jobs:
         run: |
           npm init -y >/dev/null 2>&1
           npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
-          npx playwright install webkit 2>&1 | tail -3
       - name: run
         env:
-          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop'
+          MAIL_PLAN: 'emailnator:dot,emailnator:plus,emailnator:googlemail,maildrop,guerrilla,duckmail'
         run: |
-          TRY_NAME=macos-webkit-mail BROWSER_KIND=webkit WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-webkit-mail.log || true
+          TRY_NAME=macos-chrome-mail3 BROWSER_KIND=chrome WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail3.log || true
           echo "---- last log ----"
-          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-webkit-mail.log | tail -25 || true
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-chrome-mail3.log | tail -25 || true
 
   macos-firefox-mail:
     runs-on: macos-latest
@@ -103,7 +102,7 @@ jobs:
           npx playwright install firefox 2>&1 | tail -3
       - name: run
         env:
-          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop'
+          MAIL_PLAN: 'emailnator:plus,emailnator:dot,tempplus:mail.tempmail.plus,maildrop'
         run: |
           TRY_NAME=macos-firefox-mail BROWSER_KIND=firefox WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-firefox-mail.log || true
           echo "---- last log ----"
