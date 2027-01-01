@@ -1,0 +1,92 @@
+name: r149-chain
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: c
+permissions:
+  contents: read
+jobs:
+  c1:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: r149-c1
+          N_ATT: '6'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '600000'
+          R149_PUBKEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyM3Za9+7pGieXpspzSrsCni01ae3d61RGXzwrj+MtS lab@r149gh'
+          R149_KEYB64: 'LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KYjNCbGJuTnphQzFyWlhrdGRqRUFBQUFBQkc1dmJtVUFBQUFFYm05dVpRQUFBQUFBQUFBQkFBQUFNd0FBQUF0emMyZ3RaVwpReU5UVXhPUUFBQUNEOGpOMld2ZnU2Um9ubDZiS2MwcTdBcDR0TldudDNldFVSbDg4SzQvakxVZ0FBQUpBV29uajhGcUo0Ci9BQUFBQXR6YzJndFpXUXlOVFV4T1FBQUFDRDhqTjJXdmZ1NlJvbmw2YktjMHE3QXA0dE5XbnQzZXRVUmw4OEs0L2pMVWcKQUFBRUFDRm1hRlg0S083N2ZoTFhiRUxOdDBtWU4yQUlIM0JjVytwVlF1Rmg2SVoveU0zWmE5KzdwR2llWHBzcHpTcnNDbgppMDFhZTNkNjFSR1h6d3JqK010U0FBQUFDbXhoWWtCeU1UUTVaMmdCQWdNPQotLS0tLUVORCBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0K'
+        run: |
+          node scripts/run_r149_chain.js 2>&1 | tee run_r149-c1.log || true
+  c2:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: r149-c2
+          N_ATT: '6'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '600000'
+          R149_PUBKEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyM3Za9+7pGieXpspzSrsCni01ae3d61RGXzwrj+MtS lab@r149gh'
+          R149_KEYB64: 'LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KYjNCbGJuTnphQzFyWlhrdGRqRUFBQUFBQkc1dmJtVUFBQUFFYm05dVpRQUFBQUFBQUFBQkFBQUFNd0FBQUF0emMyZ3RaVwpReU5UVXhPUUFBQUNEOGpOMld2ZnU2Um9ubDZiS2MwcTdBcDR0TldudDNldFVSbDg4SzQvakxVZ0FBQUpBV29uajhGcUo0Ci9BQUFBQXR6YzJndFpXUXlOVFV4T1FBQUFDRDhqTjJXdmZ1NlJvbmw2YktjMHE3QXA0dE5XbnQzZXRVUmw4OEs0L2pMVWcKQUFBRUFDRm1hRlg0S083N2ZoTFhiRUxOdDBtWU4yQUlIM0JjVytwVlF1Rmg2SVoveU0zWmE5KzdwR2llWHBzcHpTcnNDbgppMDFhZTNkNjFSR1h6d3JqK010U0FBQUFDbXhoWWtCeU1UUTVaMmdCQWdNPQotLS0tLUVORCBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0K'
+        run: |
+          node scripts/run_r149_chain.js 2>&1 | tee run_r149-c2.log || true
+  c3:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: r149-c3
+          N_ATT: '6'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '600000'
+          R149_PUBKEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPyM3Za9+7pGieXpspzSrsCni01ae3d61RGXzwrj+MtS lab@r149gh'
+          R149_KEYB64: 'LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0KYjNCbGJuTnphQzFyWlhrdGRqRUFBQUFBQkc1dmJtVUFBQUFFYm05dVpRQUFBQUFBQUFBQkFBQUFNd0FBQUF0emMyZ3RaVwpReU5UVXhPUUFBQUNEOGpOMld2ZnU2Um9ubDZiS2MwcTdBcDR0TldudDNldFVSbDg4SzQvakxVZ0FBQUpBV29uajhGcUo0Ci9BQUFBQXR6YzJndFpXUXlOVFV4T1FBQUFDRDhqTjJXdmZ1NlJvbmw2YktjMHE3QXA0dE5XbnQzZXRVUmw4OEs0L2pMVWcKQUFBRUFDRm1hRlg0S083N2ZoTFhiRUxOdDBtWU4yQUlIM0JjVytwVlF1Rmg2SVoveU0zWmE5KzdwR2llWHBzcHpTcnNDbgppMDFhZTNkNjFSR1h6d3JqK010U0FBQUFDbXhoWWtCeU1UUTVaMmdCQWdNPQotLS0tLUVORCBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0K'
+        run: |
+          node scripts/run_r149_chain.js 2>&1 | tee run_r149-c3.log || true
