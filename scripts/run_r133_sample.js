@@ -107,11 +107,11 @@ async function inspectHit(page) {
   const out = {};
   const G = async (name, q, v) => { out[name] = await gqlPage(page, name, q, v); return out[name]; };
   await G('me', 'query { me { id name email username createdAt lastLogin isVerified has2FA registrationStatus riskLevel } }', {});
-  const w = await G('me_workspaces', 'query { me { workspaces { edges { node { id name plan projectCount subscriptionModel createdAt } } } } }', {});
+  const w = await G('me_workspaces', 'query { me { workspaces { id name plan projectCount subscriptionModel createdAt customer { id isTrialing trialDaysRemaining hasExhaustedFreePlan creditBalance remainingUsageCreditBalance state } } } }', {});
   let wsList = [];
   try {
     const j = JSON.parse(w.body);
-    wsList = ((((j.data || {}).me || {}).workspaces || {}).edges || []).map(e => e.node).filter(Boolean);
+    wsList = (((j.data || {}).me || {}).workspaces || []).filter(Boolean);
   } catch (e) {}
   try {
     const mj = JSON.parse(out.me.body);
@@ -127,7 +127,10 @@ async function inspectHit(page) {
       out.__workspaceDetail[ws.id] = node;
     } catch (e) {}
   }
-  // trial-active heuristic
+  if (!Object.keys(out.__workspaceDetail).length) {
+    for (const ws of wsList) out.__workspaceDetail[ws.id] = ws;
+  }
+  // trial-active heuristic + fresh-account (post signup-pause) heuristic
   let active = false; let best = null;
   for (const [id, node] of Object.entries(out.__workspaceDetail || {})) {
     const c = (node && node.customer) || {};
@@ -136,6 +139,9 @@ async function inspectHit(page) {
   }
   out.__trialActive = active;
   out.__trialBest = best;
+  const createdAt = (out.__me && out.__me.createdAt) || '';
+  const FRESH_SINCE = process.env.FRESH_SINCE || '2026-11-01';
+  out.__freshAccount = !!createdAt && createdAt >= FRESH_SINCE;
   return out;
 }
 
@@ -283,8 +289,9 @@ async function main() {
       RESULT.attempts.push(r);
       log('#' + idx, 'done ok=' + r.ok, 'email=' + (r.mailbox && r.mailbox.address), 'reason=' + r.reason, 'verify=' + (r.verify && r.verify.status), 'trial=' + r.trialActive);
       if (r.ok) {
-        RESULT.hits.push({ idx, email: r.mailbox.address, type: r.type, trialActive: !!r.trialActive, trialBest: r.trialBest || null, me: r.meObj || null, verifyUser: r.verifyUser || null });
-        if (STOP_ON_ACTIVE && r.trialActive) { stop = true; log('ACTIVE TRIAL HIT -> stop sampling'); break outer; }
+        const fresh = !!(r.inspect && r.inspect.__freshAccount);
+        RESULT.hits.push({ idx, email: r.mailbox.address, type: r.type, trialActive: !!r.trialActive, freshAccount: fresh, trialBest: r.trialBest || null, me: r.meObj || null, verifyUser: r.verifyUser || null });
+        if (STOP_ON_ACTIVE && (r.trialActive || fresh)) { stop = true; log('INTERESTING HIT (active=' + r.trialActive + ' fresh=' + fresh + ') -> stop sampling'); break outer; }
       }
       await sleep(PAUSE_BETWEEN_MS);
     }
@@ -305,6 +312,7 @@ async function main() {
     for (const l of lines) console.log(l);
     console.log('===R133B64_' + TRY + '_END===');
   } catch (e) {}
+  await sleep(500);
   process.exit(0);
 }
 
