@@ -158,7 +158,7 @@ async function attemptOnce(browser,ctxOpts,cand,idx){
   const browser=await chromium.launch({channel:'chrome',headless:false,args});
   const ctxOpts={viewport:{width:1440,height:900},locale:'en-US',timezoneId:'America/Chicago',extraHTTPHeaders:{'Accept-Language':'en-US,en;q=0.9'}};
   const RESULT={try:TRY,plan:PLAN,priority:PRIORITY.map(x=>x.address),attempts:[],cookies:[]}; const blocked={}; const seenAddr=new Set();
-  const NTOT=Math.max(N_ATT,PRIORITY.length);
+  const NTOT=PRIORITY.length+N_ATT;
   for(let i=0;i<NTOT;i++){
     if(Date.now()-T0>MAX_TOTAL_MS){ log('MAX_TOTAL_MS'); break; }
     const pool=PLAN.filter(c=>!blocked[c.provider+':'+(c.domain||'')]);
