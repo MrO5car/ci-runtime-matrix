@@ -1,0 +1,120 @@
+name: email-sample
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: es1
+
+permissions:
+  contents: read
+
+jobs:
+  es-dot-a:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:10'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1380000'
+        run: |
+          TRY_NAME=es-dot-a BROWSER_KIND=chrome node scripts/run_email_sample.js 2>&1 | tee run_es-dot-a.log || true
+          echo "---- summary ----"
+          grep -aE "verify |start |TOKEN FOUND|RESULT_OK" run_es-dot-a.log | cut -c1-360 | tail -40 || true
+
+  es-dot-b:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:10'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1380000'
+        run: |
+          TRY_NAME=es-dot-b BROWSER_KIND=chrome node scripts/run_email_sample.js 2>&1 | tee run_es-dot-b.log || true
+          echo "---- summary ----"
+          grep -aE "verify |start |TOKEN FOUND|RESULT_OK" run_es-dot-b.log | cut -c1-360 | tail -40 || true
+
+  es-gm-a:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'googlemail:8,plus:2'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1380000'
+        run: |
+          TRY_NAME=es-gm-a BROWSER_KIND=chrome node scripts/run_email_sample.js 2>&1 | tee run_es-gm-a.log || true
+          echo "---- summary ----"
+          grep -aE "verify |start |TOKEN FOUND|RESULT_OK" run_es-gm-a.log | cut -c1-360 | tail -40 || true
+
+  es-mix-a:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:6,googlemail:4'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1380000'
+        run: |
+          TRY_NAME=es-mix-a BROWSER_KIND=chrome node scripts/run_email_sample.js 2>&1 | tee run_es-mix-a.log || true
+          echo "---- summary ----"
+          grep -aE "verify |start |TOKEN FOUND|RESULT_OK" run_es-mix-a.log | cut -c1-360 | tail -40 || true
