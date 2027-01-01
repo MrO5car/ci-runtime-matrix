@@ -24,6 +24,6 @@ jobs:
         run: |
           curl -s -m 15 https://api.ipify.org; echo
           node scripts/solve_dd_runner.js > dd.out 2>&1 || true
-          grep -a "DDPROBE" dd.out | cut -c1-500 | tail -30 || true
+          grep -a "DDPROBE" dd.out | cut -c1-1500 | tail -60 || true
           echo "---- errors ----"
           grep -av "DDPROBE" dd.out | tail -15 | cut -c1-400 || true
