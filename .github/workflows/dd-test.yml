@@ -1,0 +1,26 @@
+name: dd-test
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: false
+        default: d1
+permissions:
+  contents: read
+jobs:
+  macos-dd:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -1
+      - name: run
+        run: |
+          curl -s -m 15 https://api.ipify.org; echo
+          timeout 180 node scripts/solve_dd_runner.js 2>&1 | grep -a "DDPROBE" | cut -c1-500 || true
