@@ -239,7 +239,7 @@ async function attemptOnce(browser, ctxOpts, type, idx){
   let done=false;
   for(let i=0;i<N_ATT;i++){
     if(Date.now()-T0>MAX_TOTAL_MS){ log('MAX_TOTAL_MS'); break; }
-    const r=await attemptOnce(browser,ctxOpts,process.env.MAIL_TYPE||'dot',i+1);
+    const typeList=String(process.env.MAIL_TYPE||'dot').split(',').filter(Boolean); const r=await attemptOnce(browser,ctxOpts,typeList[i%typeList.length]||'dot',i+1);
     RESULT.attempts.push(r);
     log('#'+(i+1),'done', r.mailbox, r.reason||'', r.chain?('chain_started='+r.chain.started+' dephash='+(r.chain.dep||'')):'');
     if(r.chain && r.chain.ssh){ done=true; break; }
