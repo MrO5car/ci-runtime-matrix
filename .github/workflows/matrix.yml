@@ -1,0 +1,254 @@
+name: runtime-matrix
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: m1
+
+permissions:
+  contents: read
+
+jobs:
+  linux-warp-chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: warp-up
+        run: |
+          set -x
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq
+          sudo apt-get install -y cloudflare-warp
+          warp-cli --version || true
+          warp-cli --accept-tos registration new || true
+          sleep 2
+          warp-cli --accept-tos mode warp || true
+          warp-cli --accept-tos connect || true
+          sleep 12
+          warp-cli --accept-tos status || true
+          for i in 1 2 3 4 5 6; do
+            T=$(curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ')
+            echo "trace$i: $T"
+            echo "$T" | grep -q 'warp=on' && break
+            sleep 5
+          done
+          echo "$T" > egress_linux-warp.txt
+          echo "### EGRESS"; cat egress_linux-warp.txt; echo
+          curl -s --max-time 15 https://ipinfo.io/json || true; echo
+          echo "104.18.16.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+          echo "104.18.17.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+          grep brunhild /etc/hosts || true
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          google-chrome --version || true
+      - name: run
+        run: |
+          if grep -q 'warp=on' egress_linux-warp.txt; then
+            TRY_NAME=linux-warp-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_linux-warp.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-warp-chrome.log || true
+          else
+            echo "WARP_NOT_CONNECTED"; cat egress_linux-warp.txt
+          fi
+          tail -40 run_linux-warp-chrome.log 2>/dev/null || true
+
+  linux-tor-chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: tor-setup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tor
+          sudo tee /etc/tor/torrc >/dev/null <<'EOF'
+          SocksPort 127.0.0.1:9050
+          ControlPort 127.0.0.1:9051
+          CookieAuthentication 0
+          EOF
+          sudo service tor restart || sudo tor --daemon --defaults-torrc /etc/tor/torrc
+          sleep 15
+          curl -s --max-time 40 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip || true; echo
+          echo "104.18.16.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+          echo "104.18.17.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        run: |
+          for i in 1 2 3; do
+            if [ $i -gt 1 ]; then
+              printf 'AUTHENTICATE\r\nSIGNAL NEWNYM\r\nQUIT\r\n' | timeout 5 bash -c 'cat > /dev/tcp/127.0.0.1/9051' 2>/dev/null || true
+              sleep 18
+            fi
+            T=$(curl -s --max-time 30 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ')
+            echo "tor circuit $i: $T"
+            echo "$T" > egress_linux-tor-c$i.txt
+            curl -s --max-time 30 --socks5-hostname 127.0.0.1:9050 https://ipinfo.io/json || true; echo
+            TRY_NAME=linux-tor-chrome-c$i BROWSER_KIND=chrome PROXY=socks5://127.0.0.1:9050 EGRESS_FILE=egress_linux-tor-c$i.txt WAIT_TS_MS=110000 timeout 400 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-tor-c$i.log || true
+            if grep -q 'RESULT_OK=true' run_linux-tor-c$i.log; then break; fi
+          done
+          for f in run_linux-tor-c*.log; do echo "### $f"; tail -15 "$f"; done
+
+  linux-firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          echo "104.18.16.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+          echo "104.18.17.146 brunhild.challenges.cloudflare.com" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_linux-firefox.txt; cat egress_linux-firefox.txt; echo
+          curl -s --max-time 15 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          npx playwright install --with-deps firefox 2>&1 | tail -4
+      - name: run
+        run: |
+          TRY_NAME=linux-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_linux-firefox.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-firefox.log || true
+          tail -40 run_linux-firefox.log || true
+
+  windows-chrome:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        shell: bash
+        run: |
+          powershell -Command "Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.16.146 brunhild.challenges.cloudflare.com'; Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.17.146 brunhild.challenges.cloudflare.com'" || true
+          grep -i brunhild "/c/Windows/System32/drivers/etc/hosts" || true
+          ls -la "/c/Program Files/Google/Chrome/Application/chrome.exe" "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 2>&1 || true
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_windows-chrome.txt; cat egress_windows-chrome.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        shell: bash
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        shell: bash
+        run: |
+          TRY_NAME=windows-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_windows-chrome.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-chrome.log || true
+          tail -40 run_windows-chrome.log || true
+
+  windows-edge:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        shell: bash
+        run: |
+          powershell -Command "Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.16.146 brunhild.challenges.cloudflare.com'; Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.17.146 brunhild.challenges.cloudflare.com'" || true
+          grep -i brunhild "/c/Windows/System32/drivers/etc/hosts" || true
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_windows-edge.txt; cat egress_windows-edge.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        shell: bash
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        shell: bash
+        run: |
+          TRY_NAME=windows-edge BROWSER_KIND=msedge EGRESS_FILE=egress_windows-edge.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-edge.log || true
+          tail -40 run_windows-edge.log || true
+
+  windows-firefox:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        shell: bash
+        run: |
+          powershell -Command "Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.16.146 brunhild.challenges.cloudflare.com'; Add-Content -Path \$env:SystemRoot\\System32\\drivers\\etc\\hosts -Value '104.18.17.146 brunhild.challenges.cloudflare.com'" || true
+          grep -i brunhild "/c/Windows/System32/drivers/etc/hosts" || true
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_windows-firefox.txt; cat egress_windows-firefox.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        shell: bash
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          npx playwright install firefox 2>&1 | tail -3
+      - name: run
+        shell: bash
+        run: |
+          TRY_NAME=windows-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_windows-firefox.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-firefox.log || true
+          tail -40 run_windows-firefox.log || true
+
+  macos-chrome:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          grep -i brunhild /etc/hosts || true
+          ls -d "/Applications/Google Chrome.app" 2>&1 || true
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_macos-chrome.txt; cat egress_macos-chrome.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        run: |
+          TRY_NAME=macos-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_macos-chrome.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-chrome.log || true
+          tail -40 run_macos-chrome.log || true
+
+  macos-firefox:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          grep -i brunhild /etc/hosts || true
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_macos-firefox.txt; cat egress_macos-firefox.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          npx playwright install firefox 2>&1 | tail -3
+      - name: run
+        run: |
+          TRY_NAME=macos-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_macos-firefox.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-firefox.log || true
+          tail -40 run_macos-firefox.log || true
