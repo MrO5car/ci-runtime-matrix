@@ -1,0 +1,38 @@
+name: b-relogin
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: rb1
+
+permissions:
+  contents: read
+
+jobs:
+  b-relogin:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TARGET_EMAILS: 'melodyso.tto4@gmail.com'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '60000'
+        run: |
+          TRY_NAME=brelogin BROWSER_KIND=chrome node scripts/run_email_relogin.js 2>&1 | tee run_relogin.log || true
+          echo "---- summary ----"
+          grep -aE "verify |start |auth modes|apiTokenCreate|gql |RESULT_OK|exception" run_relogin.log | cut -c1-300 | tail -45 || true
