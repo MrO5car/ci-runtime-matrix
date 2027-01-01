@@ -1,0 +1,147 @@
+name: r133-sample
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: s1
+
+permissions:
+  contents: read
+
+jobs:
+  r133-dot-1:
+    runs-on: macos-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:16'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1500000'
+        run: |
+          TRY_NAME=r133-dot-1 BROWSER_KIND=chrome node scripts/run_r133_sample.js 2>&1 | tee run_r133-dot-1.log || true
+          echo "---- summary ----"
+          grep -aE "verify |HIT|RESULT_OK|exception" run_r133-dot-1.log | cut -c1-360 | tail -45 || true
+
+  r133-dot-2:
+    runs-on: macos-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:16'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1500000'
+        run: |
+          TRY_NAME=r133-dot-2 BROWSER_KIND=chrome node scripts/run_r133_sample.js 2>&1 | tee run_r133-dot-2.log || true
+          echo "---- summary ----"
+          grep -aE "verify |HIT|RESULT_OK|exception" run_r133-dot-2.log | cut -c1-360 | tail -45 || true
+
+  r133-dot-3:
+    runs-on: macos-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:16'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1500000'
+        run: |
+          TRY_NAME=r133-dot-3 BROWSER_KIND=chrome node scripts/run_r133_sample.js 2>&1 | tee run_r133-dot-3.log || true
+          echo "---- summary ----"
+          grep -aE "verify |HIT|RESULT_OK|exception" run_r133-dot-3.log | cut -c1-360 | tail -45 || true
+
+  r133-dot-4:
+    runs-on: macos-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'dot:16'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1500000'
+        run: |
+          TRY_NAME=r133-dot-4 BROWSER_KIND=chrome node scripts/run_r133_sample.js 2>&1 | tee run_r133-dot-4.log || true
+          echo "---- summary ----"
+          grep -aE "verify |HIT|RESULT_OK|exception" run_r133-dot-4.log | cut -c1-360 | tail -45 || true
+
+  r133-gm-1:
+    runs-on: macos-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          SAMPLE_PLAN: 'googlemail:16'
+          WAIT_TS_MS: '75000'
+          WAIT_MAIL_MS: '45000'
+          MAX_TOTAL_MS: '1500000'
+        run: |
+          TRY_NAME=r133-gm-1 BROWSER_KIND=chrome node scripts/run_r133_sample.js 2>&1 | tee run_r133-gm-1.log || true
+          echo "---- summary ----"
+          grep -aE "verify |HIT|RESULT_OK|exception" run_r133-gm-1.log | cut -c1-360 | tail -45 || true
