@@ -1,0 +1,41 @@
+name: r161-newacct
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: d1
+permissions:
+  contents: read
+jobs:
+  n1:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: n1
+          N_ATT: '10'
+          WAIT_TS_MS: '70000'
+          WAIT_MAIL_MS: '40000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+          MAIL_PLAN: 'emailnator:domain,duckmail,emailnator:googlemail'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_n1 -N "" -q -C "lab@r161-n1"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_n1.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_n1)"
+          node scripts/run_r161_newacct.js 2>&1 | tee run_n1.log || true
