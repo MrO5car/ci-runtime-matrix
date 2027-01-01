@@ -53,7 +53,7 @@ jobs:
       - name: run
         run: |
           if grep -q 'warp=on' egress_linux-warp.txt; then
-            TRY_NAME=linux-warp-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_linux-warp.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-warp-chrome.log || true
+            TRY_NAME=linux-warp-chrome MAIL_PREF=guerrilla BROWSER_KIND=chrome EGRESS_FILE=egress_linux-warp.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-warp-chrome.log || true
           else
             echo "WARP_NOT_CONNECTED"; cat egress_linux-warp.txt
           fi
@@ -96,7 +96,7 @@ jobs:
             echo "tor circuit $i: $T"
             echo "$T" > egress_linux-tor-c$i.txt
             curl -s --max-time 30 --socks5-hostname 127.0.0.1:9050 https://ipinfo.io/json || true; echo
-            TRY_NAME=linux-tor-chrome-c$i BROWSER_KIND=chrome PROXY=socks5://127.0.0.1:9050 EGRESS_FILE=egress_linux-tor-c$i.txt WAIT_TS_MS=110000 timeout 400 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-tor-c$i.log || true
+            TRY_NAME=linux-tor-chrome-c$i MAIL_PREF=maildrop BROWSER_KIND=chrome PROXY=socks5://127.0.0.1:9050 EGRESS_FILE=egress_linux-tor-c$i.txt WAIT_TS_MS=110000 timeout 400 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-tor-c$i.log || true
             if grep -q 'RESULT_OK=true' run_linux-tor-c$i.log; then break; fi
           done
           for f in run_linux-tor-c*.log; do echo "### $f"; tail -15 "$f"; done
@@ -122,7 +122,7 @@ jobs:
           npx playwright install --with-deps firefox 2>&1 | tail -4
       - name: run
         run: |
-          TRY_NAME=linux-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_linux-firefox.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-firefox.log || true
+          TRY_NAME=linux-firefox MAIL_PREF=guerrilla BROWSER_KIND=firefox EGRESS_FILE=egress_linux-firefox.txt WAIT_TS_MS=130000 timeout 520 xvfb-run -a --server-args="-screen 0 1440x900x24" node scripts/run_login.js 2>&1 | tee run_linux-firefox.log || true
           tail -40 run_linux-firefox.log || true
 
   windows-chrome:
@@ -149,7 +149,7 @@ jobs:
       - name: run
         shell: bash
         run: |
-          TRY_NAME=windows-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_windows-chrome.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-chrome.log || true
+          TRY_NAME=windows-chrome MAIL_PREF=guerrilla BROWSER_KIND=chrome EGRESS_FILE=egress_windows-chrome.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-chrome.log || true
           tail -40 run_windows-chrome.log || true
 
   windows-edge:
@@ -175,7 +175,7 @@ jobs:
       - name: run
         shell: bash
         run: |
-          TRY_NAME=windows-edge BROWSER_KIND=msedge EGRESS_FILE=egress_windows-edge.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-edge.log || true
+          TRY_NAME=windows-edge MAIL_PREF=maildrop BROWSER_KIND=msedge EGRESS_FILE=egress_windows-edge.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-edge.log || true
           tail -40 run_windows-edge.log || true
 
   windows-firefox:
@@ -202,7 +202,7 @@ jobs:
       - name: run
         shell: bash
         run: |
-          TRY_NAME=windows-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_windows-firefox.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-firefox.log || true
+          TRY_NAME=windows-firefox MAIL_PREF=guerrilla BROWSER_KIND=firefox EGRESS_FILE=egress_windows-firefox.txt WAIT_TS_MS=130000 timeout 520 node scripts/run_login.js 2>&1 | tee run_windows-firefox.log || true
           tail -40 run_windows-firefox.log || true
 
   macos-chrome:
@@ -226,7 +226,7 @@ jobs:
           npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
       - name: run
         run: |
-          TRY_NAME=macos-chrome BROWSER_KIND=chrome EGRESS_FILE=egress_macos-chrome.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-chrome.log || true
+          TRY_NAME=macos-chrome MAIL_PREF=guerrilla BROWSER_KIND=chrome EGRESS_FILE=egress_macos-chrome.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-chrome.log || true
           tail -40 run_macos-chrome.log || true
 
   macos-firefox:
@@ -250,5 +250,5 @@ jobs:
           npx playwright install firefox 2>&1 | tail -3
       - name: run
         run: |
-          TRY_NAME=macos-firefox BROWSER_KIND=firefox EGRESS_FILE=egress_macos-firefox.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-firefox.log || true
+          TRY_NAME=macos-firefox MAIL_PREF=maildrop BROWSER_KIND=firefox EGRESS_FILE=egress_macos-firefox.txt WAIT_TS_MS=130000 node scripts/run_login.js 2>&1 | tee run_macos-firefox.log || true
           tail -40 run_macos-firefox.log || true
