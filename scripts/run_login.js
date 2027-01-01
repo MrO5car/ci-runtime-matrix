@@ -55,7 +55,107 @@ async function duckCreate() {
   });
   log('duck token', t.status, 'hasToken', !!(t.json && t.json.token));
   if (!t.json || !t.json.token) throw new Error('duckmail token failed: ' + t.status + ' ' + t.text.slice(0, 200));
-  return { address, password, token: t.json.token, domain: dom };
+  return { provider: 'duckmail', address, password, token: t.json.token, domain: dom };
+}
+
+
+async function guerrillaCreate() {
+  const r = await getJson('https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=en&site=guerrillamail.com', {}, 15000);
+  if (r.status !== 200 || !r.json || !r.json.email_addr) throw new Error('guerrilla ' + r.status + ' ' + (r.text || '').slice(0, 120));
+  const j = r.json;
+  log('guerrilla create', j.email_addr);
+  return { provider: 'guerrilla', address: j.email_addr, sid: j.sid_token, token: j.sid_token, password: '' };
+}
+
+async function mdGql(query) {
+  const r = await getJson('https://api.maildrop.cc/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) }, 15000);
+  let j = null; try { j = JSON.parse(r.text); } catch (e) {}
+  return { status: r.status, json: j, text: r.text };
+}
+
+async function maildropCreate() {
+  const name = 'u' + crypto.randomBytes(5).toString('hex');
+  const address = name + '@maildrop.cc';
+  const t = await mdGql('query{ inbox(mailbox:"' + name + '"){ id } }');
+  if (t.status !== 200 || !t.json) throw new Error('maildrop ' + t.status + ' ' + (t.text || '').slice(0, 120));
+  log('maildrop create', address);
+  return { provider: 'maildrop', address, name, token: '', password: '' };
+}
+
+async function createMailbox() {
+  const pref = (process.env.MAIL_PREF || '').toLowerCase();
+  const base = ['duckmail', 'guerrilla', 'maildrop'];
+  let order = base;
+  if (pref === 'guerrilla') order = ['guerrilla', 'maildrop', 'duckmail'];
+  else if (pref === 'maildrop') order = ['maildrop', 'guerrilla', 'duckmail'];
+  else if (pref === 'duckmail') order = ['duckmail', 'guerrilla', 'maildrop'];
+  for (const p of order) {
+    try {
+      if (p === 'duckmail') return await duckCreate();
+      if (p === 'guerrilla') return await guerrillaCreate();
+      if (p === 'maildrop') return await maildropCreate();
+    } catch (e) { log('mailbox provider fail', p, String(e.message).slice(0, 160)); }
+  }
+  throw new Error('no mailbox provider available');
+}
+
+function pickCode(plain) {
+  const codes = plain.match(/(?<![0-9A-Za-z])\d{6,8}(?![0-9A-Za-z])/g) || [];
+  return codes;
+}
+
+async function pollGuerrilla(mb, timeoutMs = 180000) {
+  const t0 = Date.now(); const seen = new Set();
+  while (Date.now() - t0 < timeoutMs) {
+    let r = null;
+    try { r = await getJson('https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token=' + encodeURIComponent(mb.sid), {}, 15000); } catch (e) { r = { status: 0 }; }
+    if (r.status === 200 && r.json) {
+      const list = r.json.list || [];
+      for (const m of list) {
+        const id = String(m.mail_id);
+        if (seen.has(id)) continue;
+        const subj = String(m.mail_subject || '');
+        if (/^Welcome to Guerrilla Mail/i.test(subj)) { seen.add(id); continue; }
+        let body = '';
+        try { const fr = await getJson('https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=' + encodeURIComponent(id) + '&sid_token=' + encodeURIComponent(mb.sid), {}, 15000); body = (fr.json && fr.json.mail_body) || fr.text || ''; } catch (e) {}
+        const plain = stripHtml([subj, body].join(' \n '));
+        const codes = pickCode(plain);
+        log('mail seen', 'id=' + id, 'from=' + (m.mail_from || ''), 'subject=' + subj.slice(0, 80), 'codes=' + JSON.stringify(codes));
+        if (codes.length) return { id, from: m.mail_from || '', subject: subj, code: codes[0], codes, text: plain.slice(0, 1500) };
+        seen.add(id);
+      }
+    } else log('guerrilla poll status', r.status);
+    await sleep(3000);
+  }
+  return null;
+}
+
+async function pollMaildrop(mb, timeoutMs = 180000) {
+  const t0 = Date.now(); const seen = new Set();
+  while (Date.now() - t0 < timeoutMs) {
+    let r = null;
+    try { r = await mdGql('query{ inbox(mailbox:"' + mb.name + '"){ id headerfrom subject date } }'); } catch (e) { r = { status: 0, json: null }; }
+    const list = (r.json && r.json.data && r.json.data.inbox) || [];
+    for (const m of list) {
+      if (seen.has(m.id)) continue;
+      let msg = {};
+      try { const fr = await mdGql('query{ message(mailbox:"' + mb.name + '", id:"' + m.id + '"){ id headerfrom subject html data } }'); msg = (fr.json && fr.json.data && fr.json.data.message) || {}; } catch (e) {}
+      const subj = String(msg.subject || m.subject || '');
+      const plain = stripHtml([subj, msg.data, msg.html].filter(Boolean).join(' \n '));
+      const codes = pickCode(plain);
+      log('mail seen', 'id=' + m.id, 'from=' + (msg.headerfrom || m.headerfrom || ''), 'subject=' + subj.slice(0, 80), 'codes=' + JSON.stringify(codes));
+      if (codes.length) return { id: m.id, from: msg.headerfrom || m.headerfrom || '', subject: subj, code: codes[0], codes, text: plain.slice(0, 1500) };
+      seen.add(m.id);
+    }
+    await sleep(3000);
+  }
+  return null;
+}
+
+async function pollAny(mb, timeoutMs) {
+  if (mb.provider === 'guerrilla') return pollGuerrilla(mb, timeoutMs);
+  if (mb.provider === 'maildrop') return pollMaildrop(mb, timeoutMs);
+  return pollCode(mb, timeoutMs);
 }
 
 function stripHtml(s) {
@@ -118,7 +218,7 @@ async function main() {
   const loc = 'en-US';
   log('tz', tzId, 'locale', loc);
 
-  const duck = await duckCreate();
+  const duck = await createMailbox();
   RESULT.account = duck;
   log('mailbox', duck.address);
 
@@ -344,7 +444,7 @@ async function main() {
   RESULT.challengeId = challengeId || null;
   if (!challengeId) log('no challengeId in start body', startResp.body.slice(0, 300));
 
-  const mail = await pollCode(duck, 180000);
+  const mail = await pollAny(duck, 180000);
   RESULT.mail = mail;
   await shot('05_mail.png');
   if (!mail) {
