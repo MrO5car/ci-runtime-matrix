@@ -23,16 +23,17 @@ function rand(a, b) { return a + Math.random() * (b - a); }
   for (let i = 0; i < 45 && !sl; i++) {
     await sleep(800);
     for (const f of page.frames()) {
-      if (!/captcha-delivery/.test(f.url() || '')) continue;
       try {
-        const info = await f.evaluate(() => { const s = document.querySelector('.slider'), t = document.querySelector('.sliderTarget'); if (!s || !s.offsetWidth) return null; const r = s.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, tb: { x: tr.x, w: tr.width } }; });
-        if (info) { sl = info; break; }
-        // reveal slider via human-auth button if not visible yet
-        const btn = f.locator('#show-human-auth');
-        if (await btn.count() && await btn.isVisible() && revealed < 4) { revealed++; console.log('DDPROBE click show-human-auth', revealed); await btn.click({ timeout: 3000 }).catch(() => {}); await sleep(1800); }
+        const info = await f.evaluate(() => { const s = document.querySelector('.slider'), t = document.querySelector('.sliderTarget'); if (!s || !s.offsetWidth) return null; const r = s.getBoundingClientRect(), tr = t ? t.getBoundingClientRect() : null; return { x: r.x, y: r.y, w: r.width, h: r.height, tb: tr ? { x: tr.x, w: tr.width } : null }; });
+        if (info) { sl = info; console.log('DDPROBE slider in frame', f.url().slice(0, 90)); break; }
+        if (revealed === 0 && i >= 3) {
+          const btn = f.locator('#show-human-auth');
+          if (await btn.count() && await btn.isVisible()) { revealed++; console.log('DDPROBE click show-human-auth in', f.url().slice(0, 70)); await btn.click({ timeout: 3000 }).catch(() => {}); await sleep(2500); }
+        }
       } catch (e) {}
     }
   }
+  if (!sl) console.log('DDPROBE frame urls', JSON.stringify(page.frames().map(f => f.url().slice(0, 110))));
   if (!sl) { console.log('DDPROBE no slider; inputs:', await page.evaluate(() => [...document.querySelectorAll('input')].filter(e => e.offsetWidth).map(e => e.name || e.id || e.type))); await browser.close(); return; }
   console.log('DDPROBE slider', JSON.stringify(sl));
   const y0 = sl.y + sl.h / 2, x0 = sl.x + sl.w / 2, endX = sl.tb.x + sl.tb.w / 2;
