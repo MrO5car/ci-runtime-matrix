@@ -1,7 +1,22 @@
-// macOS runner: dataDome slider solve test + optional full signup handoff.
+// macOS runner: DataDome slider diagnose+solve. Prints DDPROBE lines incl. state and small screenshot b64.
 const fs = require('fs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function rand(a, b) { return a + Math.random() * (b - a); }
+async function frameStates(page) {
+  const out = [];
+  for (const f of page.frames()) {
+    try {
+      const s = await f.evaluate(() => {
+        const q = sel => !!document.querySelector(sel);
+        const sl = document.querySelector('.slider');
+        const r = sl && sl.offsetWidth ? sl.getBoundingClientRect() : null;
+        return { url: location.href.slice(0, 120), text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200), slider: r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null, puzzleBtn: q('#captcha__puzzle__button'), humanAuth: q('#show-human-auth'), audioBtn: q('#captcha__audio__button'), ddv1: q('#ddv1-captcha-container'), children: document.querySelectorAll('iframe').length };
+      });
+      out.push(s);
+    } catch (e) { out.push({ url: f.url().slice(0, 80), err: String(e.message).slice(0, 60) }); }
+  }
+  return out;
+}
 (async () => {
   let playwright;
   try { playwright = require('playwright'); } catch (e) { playwright = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
@@ -12,31 +27,35 @@ function rand(a, b) { return a + Math.random() * (b - a); }
   const page = await ctx.newPage();
   page.on('response', async r => {
     const u = r.url();
-    if (/captcha-delivery\/captcha\/check|github\.com\/signup|datadome/.test(u)) {
+    if (/captcha-delivery\/captcha\/check|github\.com\/signup/.test(u)) {
       let b = ''; try { b = (await r.text()).slice(0, 400); } catch (e) {}
-      console.log('DDPROBE NET', r.status(), r.request().method(), u.slice(0, 110), '|', b.replace(/\s+/g, ' ').slice(0, 200));
+      console.log('DDPROBE NET', r.status(), r.request().method(), u.slice(0, 100), '|', b.replace(/\s+/g, ' ').slice(0, 160));
     }
   });
   const r0 = await page.goto('https://github.com/signup', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => null);
-  console.log('DDPROBE first status', r0 && r0.status(), 'ip?');
-  let sl = null, revealed = 0;
-  for (let i = 0; i < 45 && !sl; i++) {
-    await sleep(800);
-    for (const f of page.frames()) {
-      try {
-        const info = await f.evaluate(() => { const s = document.querySelector('.slider'), t = document.querySelector('.sliderTarget'); if (!s || !s.offsetWidth) return null; const r = s.getBoundingClientRect(), tr = t ? t.getBoundingClientRect() : null; return { x: r.x, y: r.y, w: r.width, h: r.height, tb: tr ? { x: tr.x, w: tr.width } : null }; });
-        if (info) { sl = info; console.log('DDPROBE slider in frame', f.url().slice(0, 90)); break; }
-        if (revealed === 0 && i >= 3) {
-          const btn = f.locator('#show-human-auth');
-          if (await btn.count() && await btn.isVisible()) { revealed++; console.log('DDPROBE click show-human-auth in', f.url().slice(0, 70)); await btn.click({ timeout: 3000 }).catch(() => {}); await sleep(2500); }
-        }
-      } catch (e) {}
-    }
+  console.log('DDPROBE first status', r0 && r0.status());
+  await sleep(4000);
+  console.log('DDPROBE state0', JSON.stringify(await frameStates(page)).slice(0, 1200));
+  // click show-human-auth once, from whichever frame has it
+  for (const f of page.frames()) {
+    try { const b = f.locator('#show-human-auth'); if (await b.count() && await b.isVisible()) { console.log('DDPROBE clicking human-auth in', f.url().slice(0, 60)); await b.click({ timeout: 3000 }).catch(e => console.log('DDPROBE clickerr', String(e.message).slice(0, 80))); break; } } catch (e) {}
   }
-  if (!sl) console.log('DDPROBE frame urls', JSON.stringify(page.frames().map(f => f.url().slice(0, 110))));
-  if (!sl) { console.log('DDPROBE no slider; inputs:', await page.evaluate(() => [...document.querySelectorAll('input')].filter(e => e.offsetWidth).map(e => e.name || e.id || e.type))); await browser.close(); return; }
-  console.log('DDPROBE slider', JSON.stringify(sl));
-  const y0 = sl.y + sl.h / 2, x0 = sl.x + sl.w / 2, endX = sl.tb.x + sl.tb.w / 2;
+  await sleep(3500);
+  console.log('DDPROBE state1', JSON.stringify(await frameStates(page)).slice(0, 1500));
+  // find slider in any frame
+  let sl = null, slFrame = null;
+  for (let i = 0; i < 30 && !sl; i++) {
+    for (const f of page.frames()) {
+      try { const info = await f.evaluate(() => { const s = document.querySelector('.slider'), t = document.querySelector('.sliderTarget'); if (!s || !s.offsetWidth) return null; const r = s.getBoundingClientRect(), tr = t ? t.getBoundingClientRect() : null; return { x: r.x, y: r.y, w: r.width, h: r.height, tb: tr ? { x: tr.x, w: tr.width } : null }; }); if (info) { sl = info; slFrame = f.url().slice(0, 80); break; } } catch (e) {}
+    }
+    if (!sl) await sleep(700);
+  }
+  if (!sl) {
+    try { const b = await page.screenshot({ type: 'jpeg', quality: 45 }); console.log('DDPROBE SHOT_JPG_B64', b.toString('base64')); } catch (e) {}
+    console.log('DDPROBE no slider after reveal'); await browser.close(); process.exit(0);
+  }
+  console.log('DDPROBE slider', JSON.stringify(sl), 'frame', slFrame);
+  const y0 = sl.y + sl.h / 2, x0 = sl.x + sl.w / 2, endX = sl.tb ? sl.tb.x + sl.tb.w / 2 : sl.x + 250;
   await page.mouse.move(x0 - rand(80, 140), y0 + rand(-20, 20), { steps: 12 });
   await sleep(rand(200, 420));
   await page.mouse.move(x0, y0, { steps: 5 });
@@ -58,12 +77,12 @@ function rand(a, b) { return a + Math.random() * (b - a); }
   for (let k = 0; k < 25; k++) {
     await sleep(1000);
     try {
-      const st = await page.evaluate(() => ({ url: location.href, title: document.title, inputs: [...document.querySelectorAll('input')].filter(e => e.offsetWidth).map(e => e.name || e.id || e.type).slice(0, 8), text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 120) }));
-      const fr = page.frames().map(f => f.url().slice(0, 60));
-      console.log('DDPROBE t' + k, JSON.stringify(st).slice(0, 300), JSON.stringify(fr.filter(x => /captcha/.test(x)).slice(0, 1)));
-      if (st.inputs && st.inputs.length) break;
-    } catch (e) { console.log('DDPROBE t' + k, 'nav', String(e.message).slice(0, 60)); }
+      const ins = await page.evaluate(() => [...document.querySelectorAll('input')].filter(e => e.offsetWidth).map(e => e.name || e.id || e.type).slice(0, 8));
+      const st = await frameStates(page);
+      console.log('DDPROBE t' + k, 'inputs=' + JSON.stringify(ins), JSON.stringify(st.map(x => ({ u: (x.url || '').slice(0, 45), t: (x.text || '').slice(0, 70), s: !!x.slider }))));
+      if (ins.length) break;
+    } catch (e) { console.log('DDPROBE t' + k, 'nav', String(e.message).slice(0, 50)); }
   }
-  await page.screenshot({ path: 'dd_runner.png' }).catch(() => {});
+  try { const b = await page.screenshot({ type: 'jpeg', quality: 45 }); console.log('DDPROBE SHOT2_JPG_B64', b.toString('base64')); } catch (e) {}
   await browser.close();
 })();
