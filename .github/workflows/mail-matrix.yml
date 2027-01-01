@@ -1,0 +1,110 @@
+name: mail-matrix
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: mm1
+
+permissions:
+  contents: read
+
+jobs:
+  macos-chrome-mail:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_macos-chrome-mail.txt; cat egress_macos-chrome-mail.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop,duckmail,guerrilla'
+        run: |
+          TRY_NAME=macos-chrome-mail BROWSER_KIND=chrome WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-chrome-mail.log | tail -25 || true
+
+  macos-chrome-mail2:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ' > egress_macos-chrome-mail2.txt; cat egress_macos-chrome-mail2.txt; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        run: |
+          TRY_NAME=macos-chrome-mail2 BROWSER_KIND=chrome MAIL_PLAN='tempplus:fexpost.com,tempplus:mail.tempmail.plus,mailnesia,maildrop,duckmail,guerrilla' WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-chrome-mail2.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-chrome-mail2.log | tail -25 || true
+
+  macos-webkit-mail:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          npx playwright install webkit 2>&1 | tail -3
+      - name: run
+        env:
+          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop'
+        run: |
+          TRY_NAME=macos-webkit-mail BROWSER_KIND=webkit WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-webkit-mail.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-webkit-mail.log | tail -25 || true
+
+  macos-firefox-mail:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+          npx playwright install firefox 2>&1 | tail -3
+      - name: run
+        env:
+          MAIL_PLAN: 'tempplus:mail.tempmail.plus,tempplus:fexpost.com,mailnesia,maildrop'
+        run: |
+          TRY_NAME=macos-firefox-mail BROWSER_KIND=firefox WAIT_TS_MS=80000 WAIT_MAIL_MS=120000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-firefox-mail.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-firefox-mail.log | tail -25 || true
