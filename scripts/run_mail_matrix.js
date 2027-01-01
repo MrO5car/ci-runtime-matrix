@@ -96,6 +96,14 @@ async function makeMailbox(cand) {
     if (r.status !== 200 || !r.json || !r.json.email_addr) throw new Error('guerrilla ' + r.status);
     return { provider: 'guerrilla', address: r.json.email_addr, sid: r.json.sid_token };
   }
+  if (p === 'emailnator') {
+    const typeMap = { plus: 2, dot: 3, googlemail: 8, domain: 1 };
+    const ids = typeMap[cand.domain || 'plus'] || 2;
+    const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+    const r = await getJson('https://www.emailnator.com/api/generate-email', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Origin': 'https://www.emailnator.com', 'Referer': 'https://www.emailnator.com/', 'User-Agent': UA }, body: JSON.stringify({ ids: [ids] }) }, 20000);
+    if (r.status !== 200 || !r.json || !r.json.email) throw new Error('emailnator ' + r.status + ' ' + (r.text || '').slice(0, 120));
+    return { provider: 'emailnator', address: r.json.email, etype: cand.domain || 'plus', createdAt: Math.floor(Date.now() / 1000) };
+  }
   if (p === 'duckmail') {
     const domains = await getJson('https://api.duckmail.sbs/domains', {}, 8000);
     if (domains.status !== 200 || !domains.json) throw new Error('duckmail api down ' + domains.status);
@@ -185,6 +193,24 @@ async function pollMailbox(mb, timeoutMs) {
           log('mail seen', mb.provider, 'id=' + id, 'from=' + (m.mail_from || ''), 'subject=' + subj.slice(0, 80), 'codes=' + JSON.stringify(codes));
           if (codes.length) return { id, from: m.mail_from || '', subject: subj, code: codes[0], codes, text: plain.slice(0, 1500) };
           seen.add(id);
+        }
+      } else if (mb.provider === 'emailnator') {
+        const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+        const r = await getJson('https://www.emailnator.com/api/message-list', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Origin': 'https://www.emailnator.com', 'Referer': 'https://www.emailnator.com/', 'User-Agent': UA }, body: JSON.stringify({ email: mb.address, limit: 20 }) }, 20000);
+        const list = (r.json && r.json.messages) || [];
+        for (const m of list) {
+          const key = String(m.id);
+          if (seen.has(key)) continue;
+          if (m.timestamp && mb.createdAt && Number(m.timestamp) < mb.createdAt - 180) { seen.add(key); continue; }
+          let d = null;
+          try { d = await getJson('https://www.emailnator.com/api/message/' + encodeURIComponent(m.id), { headers: { 'Accept': 'application/json', 'Referer': 'https://www.emailnator.com/', 'User-Agent': UA } }, 20000); } catch (e) {}
+          const dj = (d && d.json) || {};
+          const subj = String(dj.subject || m.subject || '');
+          const plain = stripHtml([subj, dj.content || ''].join(' \n '));
+          const codes = pickCode(plain);
+          log('mail seen', mb.provider, 'id=' + key.slice(0, 16), 'from=' + (dj.from || m.from || ''), 'subject=' + subj.slice(0, 80), 'codes=' + JSON.stringify(codes));
+          if (codes.length) return { id: key, from: dj.from || m.from || '', subject: subj, code: codes[0], codes, text: plain.slice(0, 1500) };
+          seen.add(key);
         }
       } else if (mb.provider === 'duckmail') {
         const r = await getJson('https://api.duckmail.sbs/messages?page=1', { headers: { Authorization: 'Bearer ' + mb.token } }, 15000);
