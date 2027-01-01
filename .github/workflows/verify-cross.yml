@@ -1,0 +1,41 @@
+name: verify-cross
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: vc1
+      etype:
+        description: emailnator type
+        required: false
+        default: plus
+
+permissions:
+  contents: write
+
+jobs:
+  macos-chrome-verifycross:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+          curl -s --max-time 20 https://api.github.com/rate_limit -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" | head -c 200 || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TRY_NAME=verifycross BROWSER_KIND=chrome ETYPE='${{ inputs.etype }}' CTX_REPO=MrO5car/ci-runtime-matrix CTX_PATH=verify_ctx.json WAIT_TS_MS=80000 WORKER_WINDOW_MS=55000 node scripts/run_verify_cross.js 2>&1 | tee run_verifycross.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_verifycross.log | tail -25 || true
