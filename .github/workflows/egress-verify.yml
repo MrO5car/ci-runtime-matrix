@@ -1,0 +1,84 @@
+name: egress-verify
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: ev1
+
+permissions:
+  contents: read
+
+jobs:
+  macos-tor-chrome:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          brew install tor 2>&1 | tail -3
+          which tor; tor --version | head -2
+          mkdir -p "$RUNNER_TEMP/tordata"
+          (tor --SocksPort 127.0.0.1:9050 --DataDirectory "$RUNNER_TEMP/tordata" --Log "notice file $RUNNER_TEMP/tor.log" > "$RUNNER_TEMP/tor.out" 2>&1 &) 
+          for i in $(seq 1 12); do R=$(curl -s -m 10 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip); echo "try$i: $R"; echo "$R" | grep -q '"IsTor":true' && break; sleep 5; done
+          T=$(curl -s --max-time 30 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ')
+          echo "$T" > egress_tor.txt; echo "TOR_EGRESS: $T"
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          PROXY: socks5://127.0.0.1:9050
+          EGRESS_FILE: egress_tor.txt
+          MAIL_PLAN: 'emailnator:dot,emailnator:googlemail,emailnator:plus'
+        run: |
+          TRY_NAME=macos-tor-chrome BROWSER_KIND=chrome WAIT_TS_MS=90000 WAIT_MAIL_MS=90000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-tor-chrome.log || true
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-tor-chrome.log | tail -30 || true
+
+  macos-warp-chrome:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          brew install --cask cloudflare-warp 2>&1 | tail -4 || true
+          ls /usr/local/bin/warp-cli /opt/homebrew/bin/warp-cli 2>/dev/null || true
+          export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
+          warp-cli --version || true
+          warp-cli --accept-tos registration new || true
+          sleep 2
+          warp-cli --accept-tos connect || true
+          sleep 12
+          warp-cli --accept-tos status || true
+          T=$(curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tr '\n' ' ')
+          echo "$T" > egress_warp.txt; echo "WARP_EGRESS: $T"
+          curl -s --max-time 15 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          EGRESS_FILE: egress_warp.txt
+          MAIL_PLAN: 'emailnator:dot,emailnator:googlemail,emailnator:plus'
+        run: |
+          if grep -q 'warp=on' egress_warp.txt; then
+            TRY_NAME=macos-warp-chrome BROWSER_KIND=chrome WAIT_TS_MS=90000 WAIT_MAIL_MS=90000 node scripts/run_mail_matrix.js 2>&1 | tee run_macos-warp-chrome.log || true
+          else
+            echo "WARP_NOT_CONNECTED"; cat egress_warp.txt
+          fi
+          echo "---- last log ----"
+          grep -avE '^[A-Za-z0-9+/=]{120,}$' run_macos-warp-chrome.log 2>/dev/null | tail -30 || true
