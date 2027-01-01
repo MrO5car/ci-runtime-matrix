@@ -23,7 +23,7 @@ jobs:
       - name: run
         run: |
           curl -s -m 15 https://api.ipify.org; echo
-          timeout 180 node scripts/solve_dd_runner.js > dd.out 2>&1 || true
+          node scripts/solve_dd_runner.js > dd.out 2>&1 || true
           grep -a "DDPROBE" dd.out | cut -c1-500 | tail -30 || true
           echo "---- errors ----"
           grep -av "DDPROBE" dd.out | tail -15 | cut -c1-400 || true
