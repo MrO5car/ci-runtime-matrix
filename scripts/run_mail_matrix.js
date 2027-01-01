@@ -428,20 +428,24 @@ async function main() {
   } catch (e) {}
   const tzId = (RESULT.exitIp && RESULT.exitIp.timezone) || 'America/Chicago';
 
+  const PROXY = process.env.PROXY || '';
+  if (process.env.EGRESS_FILE) { try { RESULT.egressText = fs.readFileSync(process.env.EGRESS_FILE, 'utf8').trim().slice(0, 800); log('egress file', RESULT.egressText.slice(0, 300)); } catch (e) {} }
   let playwright;
   try { playwright = require('playwright'); } catch (e) { playwright = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
   const { chromium, firefox, webkit } = playwright;
   const args = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-blink-features=AutomationControlled', '--window-size=1440,900',
     '--host-resolver-rules=MAP brunhild.challenges.cloudflare.com 104.18.17.146'];
+  if (PROXY) args.push('--proxy-server=' + PROXY);
+  const proxyOpt = PROXY ? { server: PROXY } : undefined;
   let browser = null, launchedWith = '';
   const tries = [];
-  if (BROWSER_KIND === 'firefox') tries.push(['firefox-headed', () => firefox.launch({ headless: false, firefoxUserPrefs: { 'dom.webdriver.enabled': false } })]);
-  else if (BROWSER_KIND === 'webkit') tries.push(['webkit-headed', () => webkit.launch({ headless: false })]);
-  else if (BROWSER_KIND === 'msedge') tries.push(['msedge-headed', () => chromium.launch({ channel: 'msedge', headless: false, args })]);
-  else tries.push(['chrome-headed', () => chromium.launch({ channel: 'chrome', headless: false, args })]);
+  if (BROWSER_KIND === 'firefox') tries.push(['firefox-headed', () => firefox.launch({ headless: false, proxy: proxyOpt, firefoxUserPrefs: { 'dom.webdriver.enabled': false } })]);
+  else if (BROWSER_KIND === 'webkit') tries.push(['webkit-headed', () => webkit.launch({ headless: false, proxy: proxyOpt })]);
+  else if (BROWSER_KIND === 'msedge') tries.push(['msedge-headed', () => chromium.launch({ channel: 'msedge', headless: false, args, proxy: proxyOpt })]);
+  else tries.push(['chrome-headed', () => chromium.launch({ channel: 'chrome', headless: false, args, proxy: proxyOpt })]);
   for (const [name, fn] of tries) { try { browser = await fn(); launchedWith = name; break; } catch (e) { log('launch fail', name, String(e.message).slice(0, 200)); } }
   if (!browser) throw new Error('no browser launched');
-  RESULT.browser = launchedWith;
+  RESULT.browser = launchedWith; RESULT.proxy = PROXY;
   try { RESULT.browserVersion = await Promise.resolve(browser.version()); } catch (e) {}
   log('launched', launchedWith, RESULT.browserVersion);
 
