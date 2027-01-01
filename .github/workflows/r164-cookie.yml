@@ -1,0 +1,66 @@
+name: r164-cookie
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: c1
+permissions:
+  contents: write
+jobs:
+
+  c1:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: c1
+          N_ATT: '12'
+          WAIT_TS_MS: '70000'
+          WAIT_MAIL_MS: '70000'
+          MAX_TOTAL_MS: '840000'
+          MAIL_PLAN: 'emailnator:dot'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/run_r164_cookie.js 2>&1 | tee run_c1.log || true
+  c2:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: c2
+          N_ATT: '12'
+          WAIT_TS_MS: '70000'
+          WAIT_MAIL_MS: '70000'
+          MAX_TOTAL_MS: '840000'
+          MAIL_PLAN: 'emailnator:dot'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/run_r164_cookie.js 2>&1 | tee run_c2.log || true
