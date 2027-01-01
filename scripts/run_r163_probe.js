@@ -38,7 +38,15 @@ async function chain(page, email){
   for(const pe of w.projects.edges){ const p=pe.node; for(const ee of p.environments.edges){ const env=ee.node; for(const se of env.serviceInstances.edges){ all.push({p,env,si:se.node}); } } }
   const hasDep=x=>!!(x.si.latestDeployment&&x.si.latestDeployment.id);
   const isSucc=x=>hasDep(x)&&String(x.si.latestDeployment.status||'').toUpperCase()==='SUCCESS';
-  const cand=all.find(isSucc)||all.find(hasDep)||all[0]||null;
+  let cand=all.find(isSucc)||all.find(hasDep)||all[0]||null;
+  if(!cand){
+    try{
+      let p=((w.projects||{}).edges||[]).map(e=>e.node)[0]||null;
+      if(!p){ const nm='calm-harbor-'+Math.floor(100+Math.random()*899); const pb=await gql(page,'mutation($input:ProjectCreateInput!){projectCreate(input:$input){id name environments{edges{node{id name}}}}}',{input:{name:nm,workspaceId:w.id}}); log('CHAIN projcreate',pb.status,String(pb.body).slice(0,300)); out.proj=String(pb.body).slice(0,400); if(pb.json&&pb.json.data&&pb.json.data.projectCreate) p={id:pb.json.data.projectCreate.id,environments:pb.json.data.projectCreate.environments}; }
+      let e2=null; if(p){ const ee=((p.environments||{}).edges)||[]; e2=ee[0]&&ee[0].node; if(!e2){ const eb=await gql(page,'query($id:String!){project(id:$id){environments{edges{node{id name}}}}}',{id:p.id}); log('CHAIN projinfo',eb.status,String(eb.body).slice(0,250)); try{ e2=eb.json.data.project.environments.edges[0].node; }catch(x){} } }
+      if(p&&e2){ const sb=await gql(page,'mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}',{input:{projectId:p.id,environmentId:e2.id,name:'api',source:{image:'busybox:1.36'}}}); log('CHAIN svcCreate',sb.status,String(sb.body).slice(0,250)); out.svcBody=String(sb.body).slice(0,300); let sid=null; try{ sid=sb.json.data.serviceCreate.id; }catch(x){} if(sid){ cand={p:{id:p.id},env:{id:e2.id,name:e2.name||'production'},si:{id:null,serviceId:sid,serviceName:'api',latestDeployment:null}}; } }
+    }catch(x){ log('CHAIN create_exc',String(x).slice(0,200)); }
+  }
   if(!cand){ log('CHAIN no_service'); return out; }
   const {env,si}=cand; out.env=env.id; out.svc=si.serviceId; out.si=si.id; out.siName=si.serviceName; out.dep=si.latestDeployment&&si.latestDeployment.id; out.depStatus=si.latestDeployment&&si.latestDeployment.status;
   log('CHAIN cands', all.length, 'succ', all.filter(isSucc).length, 'withdep', all.filter(hasDep).length);
@@ -74,6 +82,7 @@ async function chain(page, email){
     }
   }
   out.started=started;
+  if(started && !out.si){ for(let k=0;k<10;k++){ const sr=await gql(page,'query($e:String!,$s:String!){serviceInstance(environmentId:$e,serviceId:$s){id latestDeployment{id status}}}',{e:out.env,s:out.svc}); try{ const d=sr.json.data.serviceInstance; if(d&&d.id){ out.si=d.id; break; } }catch(x){} await sleep(2000); } log('CHAIN si_created', out.si||'null'); }
   if(!started){ log('CHAIN not_started'); return out; }
   // fetch bundle
   let bundle='';
