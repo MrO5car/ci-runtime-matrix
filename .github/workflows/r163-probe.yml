@@ -5,7 +5,7 @@ on:
       tag:
         description: run tag
         required: false
-        default: p1
+        default: q1
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,7 @@ jobs:
       - name: run
         env:
           TRY_NAME: p1
-          MAIL_TYPE: 'dot'
+          MAIL_TYPE: 'plus,googlemail,dot'
           N_ATT: '12'
           WAIT_TS_MS: '60000'
           WAIT_MAIL_MS: '30000'
@@ -59,7 +59,7 @@ jobs:
       - name: run
         env:
           TRY_NAME: p2
-          MAIL_TYPE: 'dot'
+          MAIL_TYPE: 'plus,googlemail,dot'
           N_ATT: '12'
           WAIT_TS_MS: '60000'
           WAIT_MAIL_MS: '30000'
@@ -89,7 +89,7 @@ jobs:
       - name: run
         env:
           TRY_NAME: p3
-          MAIL_TYPE: 'dot'
+          MAIL_TYPE: 'plus,googlemail,dot'
           N_ATT: '12'
           WAIT_TS_MS: '60000'
           WAIT_MAIL_MS: '30000'
