@@ -1,0 +1,191 @@
+name: r149-chain5
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run tag
+        required: false
+        default: d6
+permissions:
+  contents: read
+jobs:
+  m1:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m1
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m1 -N "" -q -C "lab@r149d-m1"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m1.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m1)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m1.log || true
+  m2:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m2
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m2 -N "" -q -C "lab@r149d-m2"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m2.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m2)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m2.log || true
+  m3:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m3
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m3 -N "" -q -C "lab@r149d-m3"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m3.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m3)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m3.log || true
+  m4:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m4
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m4 -N "" -q -C "lab@r149d-m4"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m4.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m4)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m4.log || true
+  m5:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m5
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m5 -N "" -q -C "lab@r149d-m5"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m5.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m5)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m5.log || true
+  m6:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: setup
+        run: |
+          printf "\n104.18.16.146 brunhild.challenges.cloudflare.com\n104.18.17.146 brunhild.challenges.cloudflare.com\n" | sudo tee -a /etc/hosts >/dev/null
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.66.1 --no-audit --no-fund 2>&1 | tail -2
+      - name: run
+        env:
+          TRY_NAME: m6
+          MAIL_TYPE: 'dot'
+          N_ATT: '12'
+          WAIT_TS_MS: '60000'
+          WAIT_MAIL_MS: '30000'
+          MAX_TOTAL_MS: '1080000'
+          HOP_MAX: '3'
+        run: |
+          ssh-keygen -t ed25519 -f $RUNNER_TEMP/k_m6 -N "" -q -C "lab@r149d-m6"
+          export R149_PUBKEY="$(cat $RUNNER_TEMP/k_m6.pub)"
+          export R149_KEYB64="$(base64 -i $RUNNER_TEMP/k_m6)"
+          node scripts/run_r149_chain5.js 2>&1 | tee run_m6.log || true
